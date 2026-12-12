@@ -70,4 +70,16 @@ object StepStorage {
 
         saveStateJson(context, obj.toString())
     }
+
+    fun addValidatedSteps(context: Context, validSteps: Int) {
+        if (validSteps <= 0) return
+        val obj = JSONObject(getStateJson(context))
+        val history = obj.getJSONObject("history")
+        val today = todayKey()
+        val updatedSteps = history.optInt(today, 0) + validSteps
+        history.put(today, updatedSteps)
+        obj.put("history", history)
+
+        saveStateJson(context, obj.toString())
+    }
 }
