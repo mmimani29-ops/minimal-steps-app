@@ -11,6 +11,7 @@ import android.os.Looper
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.LinearLayout
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
@@ -37,6 +38,15 @@ class MainActivity : AppCompatActivity() {
         WindowCompat.setDecorFitsSystemWindows(window, false)
         window.statusBarColor = Color.BLACK
         window.navigationBarColor = Color.BLACK
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = false
+            isAppearanceLightNavigationBars = false
+        }
+
+        val rootContainer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Color.BLACK)
+        }
 
         webView = WebView(this).apply {
             setBackgroundColor(Color.BLACK)
@@ -44,15 +54,21 @@ class MainActivity : AppCompatActivity() {
             settings.domStorageEnabled = true
             webViewClient = WebViewClient()
             addJavascriptInterface(AndroidBridge(), "AndroidBridge")
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.MATCH_PARENT
+            )
         }
 
-        ViewCompat.setOnApplyWindowInsetsListener(webView) { view, insets ->
+        rootContainer.addView(webView)
+
+        ViewCompat.setOnApplyWindowInsetsListener(rootContainer) { view, insets ->
             val sysBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            view.setPadding(sysBars.left, sysBars.top, sysBars.right, sysBars.bottom)
+            view.setPadding(sysBars.left, sysBars.top, sysBars.right, sysBars.bottom + 18)
             insets
         }
 
-        setContentView(webView)
+        setContentView(rootContainer)
         webView.loadUrl("file:///android_asset/index.html")
 
         requestPermissionsAndStart()
