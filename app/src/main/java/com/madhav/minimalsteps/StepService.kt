@@ -5,8 +5,6 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
-import android.appwidget.AppWidgetManager
-import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.hardware.Sensor
@@ -16,6 +14,7 @@ import android.hardware.SensorManager
 import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
+import org.json.JSONObject
 
 class StepService : Service(), SensorEventListener {
 
@@ -23,6 +22,7 @@ class StepService : Service(), SensorEventListener {
     private var stepSensor: Sensor? = null
 
     // Walking filter: ignores random hand movements under 8 continuous steps
+    private var lastRawSensor = -1
     private var pendingBuffer = 0
     private var isActivelyWalking = false
     private var lastStepTimeMs = 0L
@@ -30,7 +30,7 @@ class StepService : Service(), SensorEventListener {
     override fun onCreate() {
         super.onCreate()
         createNotificationChannel()
-        startForeground(101, buildNotification(StepStorage.getTodaySteps(this)))
+        startForeground(101, buildNotification(getCurrentTodaySteps()))
 
         sensorManager = getSystemService(Context.SENSOR_SERVICE) as SensorManager
         stepSensor = sensorManager.getDefaultSensor(Sensor.TYPE_STEP_COUNTER)
@@ -45,9 +45,17 @@ class StepService : Service(), SensorEventListener {
 
     override fun onSensorChanged(event: SensorEvent?) {
         if (event?.sensor?.type == Sensor.TYPE_STEP_COUNTER) {
-            val totalSinceBoot = event.values[0].toLong()
-            val rawDelta = StepStorage.consumeSensorDelta(this, totalSinceBoot)
-            if (rawDelta <= 0) return
+            val currentSensor = event.values[0].toInt()
+
+            if (lastRawSensor == -1 || currentSensor < lastRawSensor) {
+                lastRawSensor = currentSensor
+                StepStorage.onSensorStepTotal(this, currentSensor)
+                return
+            }
+
+            val delta = currentSensor - lastRawSensor
+            if (delta <= 0) return
+            lastRawSensor = currentSensor
 
             val now = System.currentTimeMillis()
             // Reset walking state if paused for more than 4 seconds
@@ -58,34 +66,33 @@ class StepService : Service(), SensorEventListener {
             lastStepTimeMs = now
 
             if (isActivelyWalking) {
-                commitSteps(rawDelta)
+                StepStorage.onSensorStepTotal(this, currentSensor)
+                updateNotification()
             } else {
-                pendingBuffer += rawDelta
+                pendingBuffer += delta
                 if (pendingBuffer >= 8) {
                     isActivelyWalking = true
-                    val toAdd = pendingBuffer
                     pendingBuffer = 0
-                    commitSteps(toAdd)
+                    StepStorage.onSensorStepTotal(this, currentSensor)
+                    updateNotification()
                 }
             }
         }
     }
 
-    private fun commitSteps(stepsToAdd: Int) {
-        val todaySteps = StepStorage.addTodaySteps(this, stepsToAdd)
-        val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        manager.notify(101, buildNotification(todaySteps))
-        updateWidgets()
+    private fun getCurrentTodaySteps(): Int {
+        return try {
+            val obj = JSONObject(StepStorage.getStateJson(this))
+            val history = obj.optJSONObject("history")
+            history?.optInt(StepStorage.todayKey(), 0) ?: 0
+        } catch (e: Exception) {
+            0
+        }
     }
 
-    private fun updateWidgets() {
-        val intent = Intent(this, StepWidgetProvider::class.java).apply {
-            action = AppWidgetManager.ACTION_APPWIDGET_UPDATE
-        }
-        val ids = AppWidgetManager.getInstance(application)
-            .getAppWidgetIds(ComponentName(application, StepWidgetProvider::class.java))
-        intent.putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids)
-        sendBroadcast(intent)
+    private fun updateNotification() {
+        val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        manager.notify(101, buildNotification(getCurrentTodaySteps()))
     }
 
     private fun buildNotification(steps: Int): Notification {
