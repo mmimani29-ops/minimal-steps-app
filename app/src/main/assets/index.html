@@ -1,0 +1,1160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#000000" />
+  <title>Steps — Minimal Tracker</title>
+  <style>
+    :root {
+      --bg: #000000;
+      --surface: #0d0d0d;
+      --surface-2: #161616;
+      --border: #222222;
+      --text: #ffffff;
+      --muted: #777777;
+      --muted-2: #444444;
+      --accent: #ffffff;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      height: 100%;
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+      overflow: hidden;
+    }
+
+    .app {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      height: 100dvh;
+      max-width: 480px;
+      margin: 0 auto;
+      background: var(--bg);
+    }
+
+    .screen {
+      flex: 1;
+      display: none;
+      flex-direction: column;
+      padding: 26px 22px 14px;
+      overflow-y: auto;
+    }
+
+    .screen.active {
+      display: flex;
+    }
+
+    /* TAB 1: TODAY */
+    .top-date {
+      text-align: center;
+      font-size: 12.5px;
+      letter-spacing: 2.6px;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-top: 8px;
+    }
+
+    .hero-center {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+    }
+
+    .step-number {
+      font-size: clamp(72px, 20vw, 94px);
+      font-weight: 400;
+      letter-spacing: -2.2px;
+      line-height: 1;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .step-label {
+      margin-top: 14px;
+      font-size: 12.5px;
+      letter-spacing: 3.8px;
+      color: var(--muted);
+      text-transform: uppercase;
+    }
+
+    .metrics-row {
+      display: flex;
+      justify-content: center;
+      gap: 42px;
+      margin-top: 36px;
+    }
+
+    .metric-item {
+      text-align: center;
+    }
+
+    .metric-val {
+      font-size: 20.5px;
+      font-weight: 500;
+      font-variant-numeric: tabular-nums;
+      color: var(--text);
+    }
+
+    .metric-unit {
+      font-size: 11px;
+      letter-spacing: 2.2px;
+      color: var(--muted);
+      text-transform: uppercase;
+      margin-top: 5px;
+    }
+
+    .progress-section {
+      width: 100%;
+      margin-bottom: 22px;
+    }
+
+    .progress-track {
+      position: relative;
+      width: 100%;
+      height: 2px;
+      background: var(--border);
+      display: flex;
+      align-items: center;
+    }
+
+    .progress-fill {
+      height: 2px;
+      background: var(--accent);
+      width: 0%;
+      transition: width 0.25s ease;
+    }
+
+    .progress-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--accent);
+      margin-left: -3.5px;
+    }
+
+    .progress-labels {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 11px;
+      font-size: 12.5px;
+      letter-spacing: 1.1px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .goal-status {
+      text-align: center;
+      font-size: 12.5px;
+      letter-spacing: 2.2px;
+      color: var(--muted);
+      text-transform: uppercase;
+      margin-bottom: 14px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .goal-status.reached {
+      color: #ffffff;
+    }
+
+    /* TAB 2: STATS & HISTORY */
+    .section-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+
+    .section-title {
+      font-size: 11px;
+      letter-spacing: 2.4px;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .toggle-pill {
+      display: flex;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      overflow: hidden;
+    }
+
+    .toggle-btn {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      font-size: 10px;
+      letter-spacing: 1.5px;
+      padding: 6px 12px;
+      text-transform: uppercase;
+      cursor: pointer;
+    }
+
+    .toggle-btn.active {
+      background: var(--surface-2);
+      color: var(--text);
+    }
+
+    /* 2x2 Summary Grid */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 12px 14px;
+    }
+
+    .card-label {
+      font-size: 9.5px;
+      letter-spacing: 1.7px;
+      color: var(--muted);
+      text-transform: uppercase;
+    }
+
+    .card-val {
+      font-size: 20px;
+      font-weight: 500;
+      margin-top: 5px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .card-sub {
+      font-size: 10.5px;
+      color: var(--muted);
+      margin-top: 2px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Interactive Minimal Bar Graph */
+    .chart-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 16px 12px 12px;
+      margin-bottom: 18px;
+    }
+
+    .chart-readout {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 16px;
+      padding: 0 2px;
+      min-height: 18px;
+    }
+
+    .readout-left {
+      font-size: 10.5px;
+      letter-spacing: 1.5px;
+      color: var(--muted);
+      text-transform: uppercase;
+    }
+
+    .readout-right {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .bars-wrapper {
+      position: relative;
+      height: 142px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 8px;
+    }
+
+    .goal-ref-line {
+      position: absolute;
+      left: 0;
+      right: 0;
+      border-top: 1px dashed #2e2e2e;
+      pointer-events: none;
+      z-index: 1;
+      display: flex;
+      justify-content: flex-end;
+    }
+
+    .goal-ref-tag {
+      font-size: 8.5px;
+      letter-spacing: 0.8px;
+      color: #555555;
+      background: var(--surface);
+      padding: 0 3px;
+      margin-top: -6px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .bars-container {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      height: 100%;
+      gap: 4px;
+    }
+
+    .bar-col {
+      flex: 1;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      align-items: center;
+      cursor: pointer;
+    }
+
+    .bar-fill {
+      width: 100%;
+      max-width: 14px;
+      background: #2c2c2c;
+      border-radius: 2px 2px 0 0;
+      transition: height 0.25s ease, background 0.15s ease;
+      min-height: 3px;
+    }
+
+    .bar-fill.goal-met {
+      background: #777777;
+    }
+
+    .bar-col.selected .bar-fill {
+      background: #ffffff;
+    }
+
+    .bar-labels {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 9px;
+      font-size: 9px;
+      color: var(--muted);
+      letter-spacing: 0.4px;
+    }
+
+    .bar-labels span {
+      flex: 1;
+      text-align: center;
+    }
+
+    .bar-labels span.selected-lbl {
+      color: #ffffff;
+      font-weight: 600;
+    }
+
+    /* Month-Wise Compact History */
+    .month-nav {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .month-arrow {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      width: 26px;
+      height: 24px;
+      border-radius: 4px;
+      font-size: 12px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .month-arrow:disabled {
+      color: var(--muted-2);
+      cursor: default;
+    }
+
+    .month-label {
+      font-size: 11px;
+      letter-spacing: 1.6px;
+      color: var(--text);
+      text-transform: uppercase;
+      min-width: 78px;
+      text-align: center;
+    }
+
+    .history-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding-bottom: 14px;
+    }
+
+    .history-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+    }
+
+    .h-left {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+    }
+
+    .h-date {
+      font-size: 11px;
+      color: var(--text);
+      min-width: 84px;
+      letter-spacing: 0.4px;
+    }
+
+    .h-meta {
+      font-size: 10.5px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .h-steps {
+      font-size: 13.5px;
+      font-weight: 500;
+      font-variant-numeric: tabular-nums;
+      color: var(--text);
+    }
+
+    /* TAB 3: SETTINGS & PROFILE */
+    .form-group {
+      margin-bottom: 16px;
+    }
+
+    .form-label {
+      display: block;
+      font-size: 10px;
+      letter-spacing: 2px;
+      color: var(--muted);
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+
+    .form-input {
+      width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-size: 16px;
+      padding: 13px 14px;
+      border-radius: 6px;
+      outline: none;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .form-input:focus {
+      border-color: #555555;
+    }
+
+    .stride-info {
+      font-size: 11px;
+      color: var(--muted);
+      margin-bottom: 20px;
+      line-height: 1.5;
+    }
+
+    .btn-primary {
+      width: 100%;
+      background: #ffffff;
+      color: #000000;
+      border: none;
+      padding: 14px;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      border-radius: 6px;
+      cursor: pointer;
+      margin-bottom: 12px;
+    }
+
+    .btn-primary:active {
+      opacity: 0.85;
+    }
+
+    .backup-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    .btn-outline {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 12px;
+      font-size: 11px;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 76px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #1a1a1a;
+      border: 1px solid #333;
+      color: #fff;
+      font-size: 11px;
+      letter-spacing: 1px;
+      padding: 8px 16px;
+      border-radius: 4px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s;
+      z-index: 99;
+    }
+
+    .toast.show {
+      opacity: 1;
+    }
+
+    /* Bottom Navigation */
+    .bottom-nav {
+      height: 62px;
+      border-top: 1px solid var(--border);
+      background: var(--bg);
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+    }
+
+    .nav-btn {
+      background: none;
+      border: none;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      cursor: pointer;
+      color: var(--muted-2);
+      transition: color 0.15s;
+    }
+
+    .nav-btn.active {
+      color: var(--text);
+    }
+
+    .nav-btn svg {
+      width: 22px;
+      height: 22px;
+      stroke-width: 1.8;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+
+    <!-- TAB 1: TODAY -->
+    <div id="tab-today" class="screen active">
+      <div class="top-date" id="todayDateLabel">SAT, DEC 12</div>
+
+      <div class="hero-center">
+        <div class="step-number" id="stepDisplay">0</div>
+        <div class="step-label">STEPS</div>
+
+        <div class="metrics-row">
+          <div class="metric-item">
+            <div class="metric-val" id="kmDisplay">0.00</div>
+            <div class="metric-unit">KM</div>
+          </div>
+          <div class="metric-item">
+            <div class="metric-val" id="kcalDisplay">0</div>
+            <div class="metric-unit">KCAL</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="progress-section">
+        <div class="progress-track">
+          <div class="progress-fill" id="progressFill"></div>
+          <div class="progress-dot"></div>
+        </div>
+        <div class="progress-labels">
+          <span>0</span>
+          <span id="goalShortLabel">8.5K</span>
+        </div>
+      </div>
+
+      <div class="goal-status" id="goalStatusText">0 / 8,500</div>
+    </div>
+
+    <!-- TAB 2: STATS & HISTORY -->
+    <div id="tab-stats" class="screen">
+      <div class="section-header">
+        <div class="section-title">Overview</div>
+        <div class="toggle-pill">
+          <button class="toggle-btn active" id="btnWeek" onclick="setChartMode('week')">7D</button>
+          <button class="toggle-btn" id="btnMonth" onclick="setChartMode('month')">MONTH</button>
+        </div>
+      </div>
+
+      <div class="stats-grid">
+        <div class="card">
+          <div class="card-label" id="avgLabel">7-Day Avg</div>
+          <div class="card-val" id="avgStepsVal">0</div>
+          <div class="card-sub" id="avgSubVal">0.00 km / day</div>
+        </div>
+        <div class="card">
+          <div class="card-label">All-Time Total</div>
+          <div class="card-val" id="allTimeStepsVal">0</div>
+          <div class="card-sub" id="allTimeKmVal">0.0 km total</div>
+        </div>
+        <div class="card">
+          <div class="card-label">Highest Day</div>
+          <div class="card-val" id="bestStepsVal">0</div>
+          <div class="card-sub" id="bestDateVal">—</div>
+        </div>
+        <div class="card">
+          <div class="card-label">Goal Streak</div>
+          <div class="card-val" id="streakVal">0d</div>
+          <div class="card-sub">consecutive days</div>
+        </div>
+      </div>
+
+      <div class="chart-box">
+        <div class="chart-readout">
+          <span class="readout-left" id="readoutTitle">TAP A BAR</span>
+          <span class="readout-right" id="readoutDetail">—</span>
+        </div>
+        <div class="bars-wrapper">
+          <div class="goal-ref-line" id="goalRefLine">
+            <span class="goal-ref-tag" id="goalRefTag">8.5K</span>
+          </div>
+          <div class="bars-container" id="barsContainer"></div>
+        </div>
+        <div class="bar-labels" id="barLabels"></div>
+      </div>
+
+      <div class="section-header" style="margin-bottom: 10px;">
+        <div class="section-title">History</div>
+        <div class="month-nav">
+          <button class="month-arrow" id="prevMonthBtn" onclick="changeHistoryMonth(-1)">&lt;</button>
+          <span class="month-label" id="historyMonthLabel">DEC 2026</span>
+          <button class="month-arrow" id="nextMonthBtn" onclick="changeHistoryMonth(1)">&gt;</button>
+        </div>
+      </div>
+      <div class="history-list" id="historyList"></div>
+    </div>
+
+    <!-- TAB 3: SETTINGS & PROFILE -->
+    <div id="tab-settings" class="screen">
+      <div class="section-header">
+        <div class="section-title">Body & Target</div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Daily Step Goal</label>
+        <input type="number" class="form-input" id="inputGoal" placeholder="8500" />
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Height (cm)</label>
+        <input type="number" class="form-input" id="inputHeight" placeholder="175" />
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Weight (kg)</label>
+        <input type="number" class="form-input" id="inputWeight" placeholder="70" />
+      </div>
+
+      <div class="stride-info" id="strideCalcInfo">
+        Calculated stride length: 72.6 cm per step.
+      </div>
+
+      <button class="btn-primary" onclick="saveSettings()">Save Settings</button>
+
+      <div class="section-header" style="margin-top: 24px; margin-bottom: 8px;">
+        <div class="section-title">Data Backup</div>
+      </div>
+      <div class="backup-row">
+        <button class="btn-outline" onclick="exportBackup()">Export JSON</button>
+        <button class="btn-outline" onclick="document.getElementById('importFile').click()">Import JSON</button>
+        <input type="file" id="importFile" accept=".json" style="display:none" onchange="importBackup(event)" />
+      </div>
+    </div>
+
+    <!-- BOTTOM 3 TABS -->
+    <nav class="bottom-nav">
+      <button class="nav-btn active" onclick="switchTab('today', this)" aria-label="Today">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
+          <path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9.5z" />
+        </svg>
+      </button>
+      <button class="nav-btn" onclick="switchTab('stats', this)" aria-label="Stats">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
+          <line x1="18" y1="20" x2="18" y2="10" />
+          <line x1="12" y1="20" x2="12" y2="4" />
+          <line x1="6" y1="20" x2="6" y2="14" />
+        </svg>
+      </button>
+      <button class="nav-btn" onclick="switchTab('settings', this)" aria-label="Profile">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
+          <circle cx="12" cy="8" r="4" />
+          <path d="M4 20c0-4 3.6-7 8-7s8 3 8 7" />
+        </svg>
+      </button>
+    </nav>
+  </div>
+
+  <div class="toast" id="toast">Saved</div>
+
+  <script>
+    const STORAGE_KEY = 'minimal_steps_prod_v1';
+
+    function toLocalDateKey(d) {
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    }
+
+    function getTodayKey() {
+      return toLocalDateKey(new Date());
+    }
+
+    function formatDisplayDate(dateStr) {
+      const d = new Date(dateStr + 'T00:00:00');
+      return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }).toUpperCase();
+    }
+
+    function formatShortDate(dateStr) {
+      const d = new Date(dateStr + 'T00:00:00');
+      return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }).toUpperCase();
+    }
+
+    function formatGoalShort(goal) {
+      return goal >= 1000 ? (goal / 1000).toFixed(goal % 1000 === 0 ? 0 : 1) + 'K' : String(goal);
+    }
+
+    function loadData() {
+      // Read directly from native Android StepStorage if running inside APK
+      if (window.AndroidBridge && typeof window.AndroidBridge.getState === 'function') {
+        try {
+          const nativeRaw = window.AndroidBridge.getState();
+          if (nativeRaw) return JSON.parse(nativeRaw);
+        } catch (e) {}
+      }
+
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) return JSON.parse(raw);
+
+      const history = {};
+      history[getTodayKey()] = 0;
+
+      const initial = {
+        goal: 8500,
+        heightCm: 175,
+        weightKg: 70,
+        history
+      };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(initial));
+      return initial;
+    }
+
+    let state = loadData();
+    let activeTab = 'today';
+    let chartMode = 'week';
+    let selectedBarIndex = null;
+    let historyMonthCursor = new Date();
+
+    function saveData() {
+      const serialized = JSON.stringify(state);
+      localStorage.setItem(STORAGE_KEY, serialized);
+      if (window.AndroidBridge && typeof window.AndroidBridge.saveState === 'function') {
+        try {
+          window.AndroidBridge.saveState(serialized);
+        } catch (e) {}
+      }
+    }
+
+    // Called every 2 seconds by MainActivity while app is visible
+    window.onNativeSync = function () {
+      if (window.AndroidBridge && typeof window.AndroidBridge.getState === 'function') {
+        try {
+          const fresh = JSON.parse(window.AndroidBridge.getState());
+          if (fresh && fresh.history) {
+            state = fresh;
+            if (activeTab === 'today') renderToday();
+            if (activeTab === 'stats') renderStats();
+          }
+        } catch (e) {}
+      }
+    };
+
+    function calcMetrics(steps) {
+      const strideMeters = (state.heightCm * 0.415) / 100;
+      const km = (steps * strideMeters) / 1000;
+      const kcal = Math.round(km * state.weightKg * 0.55);
+      return { km, kcal };
+    }
+
+    function renderToday() {
+      const todayKey = getTodayKey();
+      if (state.history[todayKey] === undefined) state.history[todayKey] = 0;
+
+      const steps = state.history[todayKey];
+      const { km, kcal } = calcMetrics(steps);
+
+      document.getElementById('todayDateLabel').textContent = formatDisplayDate(todayKey);
+      document.getElementById('stepDisplay').textContent = steps.toLocaleString();
+      document.getElementById('kmDisplay').textContent = km.toFixed(2);
+      document.getElementById('kcalDisplay').textContent = kcal.toLocaleString();
+
+      const pct = Math.min(100, (steps / state.goal) * 100);
+      document.getElementById('progressFill').style.width = pct + '%';
+
+      document.getElementById('goalShortLabel').textContent = formatGoalShort(state.goal);
+
+      const statusEl = document.getElementById('goalStatusText');
+      if (steps >= state.goal) {
+        statusEl.textContent = `✓ GOAL REACHED   ${steps.toLocaleString()} / ${state.goal.toLocaleString()}`;
+        statusEl.classList.add('reached');
+      } else {
+        statusEl.textContent = `${steps.toLocaleString()} / ${state.goal.toLocaleString()}`;
+        statusEl.classList.remove('reached');
+      }
+    }
+
+    function setChartMode(mode) {
+      chartMode = mode;
+      selectedBarIndex = null;
+      document.getElementById('btnWeek').classList.toggle('active', mode === 'week');
+      document.getElementById('btnMonth').classList.toggle('active', mode === 'month');
+      renderStats();
+    }
+
+    function getLast7Days() {
+      const days = [];
+      for (let i = 6; i >= 0; i--) {
+        const d = new Date();
+        d.setDate(d.getDate() - i);
+        const key = toLocalDateKey(d);
+        days.push({
+          date: d,
+          key,
+          val: state.history[key] || 0
+        });
+      }
+      return days;
+    }
+
+    function getYearlyMonthsData() {
+      const year = new Date().getFullYear();
+      const monthNames = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+      const months = [];
+
+      for (let m = 0; m < 12; m++) {
+        const prefix = `${year}-${String(m + 1).padStart(2, '0')}`;
+        let total = 0;
+        let activeDays = 0;
+        Object.keys(state.history).forEach(k => {
+          if (k.startsWith(prefix)) {
+            total += state.history[k] || 0;
+            activeDays++;
+          }
+        });
+        const avg = activeDays > 0 ? Math.round(total / activeDays) : 0;
+        months.push({
+          monthIndex: m,
+          name: monthNames[m],
+          year,
+          total,
+          avg,
+          activeDays
+        });
+      }
+      return months;
+    }
+
+    function computeStreak() {
+      let streak = 0;
+      const d = new Date();
+      if ((state.history[toLocalDateKey(d)] || 0) < state.goal) {
+        d.setDate(d.getDate() - 1);
+      }
+      while (true) {
+        const val = state.history[toLocalDateKey(d)] || 0;
+        if (val >= state.goal) {
+          streak++;
+          d.setDate(d.getDate() - 1);
+        } else {
+          break;
+        }
+      }
+      return streak;
+    }
+
+    function renderStats() {
+      const allKeys = Object.keys(state.history);
+      let allSteps = 0;
+      let bestSteps = 0;
+      let bestKey = '';
+
+      allKeys.forEach(k => {
+        const val = state.history[k] || 0;
+        allSteps += val;
+        if (val > bestSteps) {
+          bestSteps = val;
+          bestKey = k;
+        }
+      });
+
+      const allKm = calcMetrics(allSteps).km;
+      document.getElementById('allTimeStepsVal').textContent = allSteps.toLocaleString();
+      document.getElementById('allTimeKmVal').textContent = `${allKm.toFixed(1)} km total`;
+
+      document.getElementById('bestStepsVal').textContent = bestSteps.toLocaleString();
+      document.getElementById('bestDateVal').textContent = bestKey ? formatShortDate(bestKey) : '—';
+
+      const streak = computeStreak();
+      document.getElementById('streakVal').textContent = `${streak}d`;
+
+      const barsEl = document.getElementById('barsContainer');
+      const labelsEl = document.getElementById('barLabels');
+      const goalLineEl = document.getElementById('goalRefLine');
+      barsEl.innerHTML = '';
+      labelsEl.innerHTML = '';
+
+      if (chartMode === 'week') {
+        const last7 = getLast7Days();
+        if (selectedBarIndex === null) {
+          selectedBarIndex = last7.length - 1;
+        }
+
+        const weekSum = last7.reduce((acc, d) => acc + d.val, 0);
+        const weekAvg = Math.round(weekSum / 7);
+        const weekAvgKm = calcMetrics(weekAvg).km;
+
+        document.getElementById('avgLabel').textContent = '7-Day Avg';
+        document.getElementById('avgStepsVal').textContent = weekAvg.toLocaleString();
+        document.getElementById('avgSubVal').textContent = `${weekAvgKm.toFixed(2)} km / day`;
+
+        let maxVal = Math.round(state.goal * 1.15);
+        last7.forEach(d => { if (d.val > maxVal) maxVal = d.val; });
+
+        goalLineEl.style.display = 'flex';
+        const goalBottomPct = (state.goal / maxVal) * 100;
+        goalLineEl.style.bottom = `calc(8px + ${(goalBottomPct * 0.94).toFixed(1)}%)`;
+        document.getElementById('goalRefTag').textContent = formatGoalShort(state.goal);
+
+        last7.forEach((item, idx) => {
+          const col = document.createElement('div');
+          col.className = 'bar-col' + (idx === selectedBarIndex ? ' selected' : '');
+          col.onclick = () => { selectedBarIndex = idx; renderStats(); };
+
+          const bar = document.createElement('div');
+          bar.className = 'bar-fill' + (item.val >= state.goal ? ' goal-met' : '');
+          const hPct = maxVal > 0 ? Math.max(3, (item.val / maxVal) * 100) : 3;
+          bar.style.height = hPct + '%';
+
+          col.appendChild(bar);
+          barsEl.appendChild(col);
+
+          const lbl = document.createElement('span');
+          lbl.textContent = item.date.toLocaleDateString('en-US', { weekday: 'narrow' });
+          if (idx === selectedBarIndex) lbl.className = 'selected-lbl';
+          labelsEl.appendChild(lbl);
+        });
+
+        const sel = last7[selectedBarIndex];
+        const selKm = calcMetrics(sel.val).km.toFixed(2);
+        document.getElementById('readoutTitle').textContent = formatDisplayDate(sel.key);
+        document.getElementById('readoutDetail').textContent = `${sel.val.toLocaleString()} steps · ${selKm} km`;
+
+      } else {
+        goalLineEl.style.display = 'none';
+
+        const months = getYearlyMonthsData();
+        const curM = new Date().getMonth();
+        if (selectedBarIndex === null) selectedBarIndex = curM;
+
+        const selMonth = months[selectedBarIndex];
+        const selMonthKm = calcMetrics(selMonth.total).km;
+        document.getElementById('avgLabel').textContent = `${selMonth.name} Avg / Day`;
+        document.getElementById('avgStepsVal').textContent = selMonth.avg.toLocaleString();
+        document.getElementById('avgSubVal').textContent = `${selMonth.total.toLocaleString()} total (${selMonthKm.toFixed(1)} km)`;
+
+        let maxMonthTotal = 10000;
+        months.forEach(m => { if (m.total > maxMonthTotal) maxMonthTotal = m.total; });
+
+        months.forEach((m, idx) => {
+          const col = document.createElement('div');
+          col.className = 'bar-col' + (idx === selectedBarIndex ? ' selected' : '');
+          col.onclick = () => { selectedBarIndex = idx; renderStats(); };
+
+          const bar = document.createElement('div');
+          bar.className = 'bar-fill' + (m.avg >= state.goal ? ' goal-met' : '');
+          const hPct = maxMonthTotal > 0 ? Math.max(3, (m.total / maxMonthTotal) * 100) : 3;
+          bar.style.height = hPct + '%';
+
+          col.appendChild(bar);
+          barsEl.appendChild(col);
+
+          const lbl = document.createElement('span');
+          lbl.textContent = m.name[0];
+          if (idx === selectedBarIndex) lbl.className = 'selected-lbl';
+          labelsEl.appendChild(lbl);
+        });
+
+        document.getElementById('readoutTitle').textContent = `${selMonth.name} ${selMonth.year}`;
+        document.getElementById('readoutDetail').textContent =
+          `${selMonth.total.toLocaleString()} steps · ${selMonth.avg.toLocaleString()}/day`;
+      }
+
+      renderMonthlyHistory();
+    }
+
+    function changeHistoryMonth(delta) {
+      historyMonthCursor = new Date(
+        historyMonthCursor.getFullYear(),
+        historyMonthCursor.getMonth() + delta,
+        1
+      );
+      renderMonthlyHistory();
+    }
+
+    function renderMonthlyHistory() {
+      const y = historyMonthCursor.getFullYear();
+      const m = historyMonthCursor.getMonth();
+      const prefix = `${y}-${String(m + 1).padStart(2, '0')}`;
+
+      const labelStr = historyMonthCursor.toLocaleDateString('en-US', { month: 'short', year: 'numeric' }).toUpperCase();
+      document.getElementById('historyMonthLabel').textContent = labelStr;
+
+      const now = new Date();
+      const isCurrentMonth = (y === now.getFullYear() && m === now.getMonth());
+      document.getElementById('nextMonthBtn').disabled = isCurrentMonth;
+
+      const monthKeys = Object.keys(state.history)
+        .filter(k => k.startsWith(prefix))
+        .sort()
+        .reverse();
+
+      const listEl = document.getElementById('historyList');
+      listEl.innerHTML = '';
+
+      if (monthKeys.length === 0) {
+        listEl.innerHTML = `<div class="history-row"><span class="h-meta">No entries for ${labelStr}</span></div>`;
+        return;
+      }
+
+      monthKeys.forEach(k => {
+        const s = state.history[k] || 0;
+        const met = calcMetrics(s);
+        const row = document.createElement('div');
+        row.className = 'history-row';
+        row.innerHTML = `
+          <div class="h-left">
+            <span class="h-date">${formatDisplayDate(k)}</span>
+            <span class="h-meta">${met.km.toFixed(2)} km · ${met.kcal} kcal</span>
+          </div>
+          <div class="h-steps">${s.toLocaleString()}</div>
+        `;
+        listEl.appendChild(row);
+      });
+    }
+
+    function renderSettings() {
+      document.getElementById('inputGoal').value = state.goal;
+      document.getElementById('inputHeight').value = state.heightCm;
+      document.getElementById('inputWeight').value = state.weightKg;
+      const strideCm = (state.heightCm * 0.415).toFixed(1);
+      document.getElementById('strideCalcInfo').textContent =
+        `Calculated stride length: ${strideCm} cm per step.`;
+    }
+
+    function saveSettings() {
+      const g = parseInt(document.getElementById('inputGoal').value, 10);
+      const h = parseFloat(document.getElementById('inputHeight').value);
+      const w = parseFloat(document.getElementById('inputWeight').value);
+
+      if (g > 0) state.goal = g;
+      if (h > 50 && h < 250) state.heightCm = h;
+      if (w > 20 && w < 300) state.weightKg = w;
+
+      saveData();
+      renderSettings();
+      renderToday();
+      showToast('Settings saved');
+    }
+
+    function exportBackup() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `steps-backup-${getTodayKey()}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Backup downloaded');
+    }
+
+    function importBackup(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (parsed && parsed.history) {
+            state = parsed;
+            saveData();
+            renderToday();
+            renderStats();
+            renderSettings();
+            showToast('Backup restored');
+          }
+        } catch {
+          showToast('Invalid JSON file');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function switchTab(tabName, btn) {
+      activeTab = tabName;
+      document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+      document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+      document.getElementById('tab-' + tabName).classList.add('active');
+      btn.classList.add('active');
+
+      if (tabName === 'today') renderToday();
+      if (tabName === 'stats') renderStats();
+      if (tabName === 'settings') renderSettings();
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.add('show');
+      setTimeout(() => t.classList.remove('show'), 1800);
+    }
+
+    renderToday();
+  </script>
+</body>
+</html>
