@@ -21,7 +21,6 @@ class StepService : Service(), SensorEventListener {
     private lateinit var sensorManager: SensorManager
     private var stepSensor: Sensor? = null
 
-    // Walking filter: ignores random hand movements under 8 continuous steps
     private var lastRawSensor = -1
     private var pendingBuffer = 0
     private var isActivelyWalking = false
@@ -49,7 +48,6 @@ class StepService : Service(), SensorEventListener {
 
             if (lastRawSensor == -1 || currentSensor < lastRawSensor) {
                 lastRawSensor = currentSensor
-                StepStorage.onSensorStepTotal(this, currentSensor)
                 return
             }
 
@@ -58,7 +56,6 @@ class StepService : Service(), SensorEventListener {
             lastRawSensor = currentSensor
 
             val now = System.currentTimeMillis()
-            // Reset walking state if paused for more than 4 seconds
             if (now - lastStepTimeMs > 4000L) {
                 pendingBuffer = 0
                 isActivelyWalking = false
@@ -66,14 +63,15 @@ class StepService : Service(), SensorEventListener {
             lastStepTimeMs = now
 
             if (isActivelyWalking) {
-                StepStorage.onSensorStepTotal(this, currentSensor)
+                StepStorage.addValidatedSteps(this, delta)
                 updateNotification()
             } else {
                 pendingBuffer += delta
                 if (pendingBuffer >= 8) {
                     isActivelyWalking = true
+                    val validBatch = pendingBuffer
                     pendingBuffer = 0
-                    StepStorage.onSensorStepTotal(this, currentSensor)
+                    StepStorage.addValidatedSteps(this, validBatch)
                     updateNotification()
                 }
             }
